@@ -1,0 +1,37 @@
+#pragma kernel ApplyBlur
+
+RWTexture2D<float4> ResultTexture; // 출력 텍스처
+Texture2D<float4> SourceTexture; // 입력 텍스처
+SamplerState samplerState;
+
+int2 textureSize;
+int blurRadius; // 블러 반경
+
+[numthreads(8, 8, 1)]
+void ApplyBlur(uint3 id : SV_DispatchThreadID)
+{
+    int2 pixelCoord = id.xy;
+
+    if (pixelCoord.x >= textureSize.x || pixelCoord.y >= textureSize.y)
+        return;
+
+    float accumulatedAlpha = 0;
+    int sampleCount = 0;
+
+    for (int offsetY = -blurRadius; offsetY <= blurRadius; offsetY++)
+    {
+        for (int offsetX = -blurRadius; offsetX <= blurRadius; offsetX++)
+        {
+            int2 sampleCoord = pixelCoord + int2(offsetX, offsetY);
+            if (sampleCoord.x >= 0 && sampleCoord.x < textureSize.x && sampleCoord.y >= 0 && sampleCoord.y < textureSize.y)
+            {
+                accumulatedAlpha += SourceTexture.Load(int3(sampleCoord, 0)).a;
+                sampleCount++;
+            }
+        }
+    }
+
+    // 평균 색상을 사용하여 부드럽게 만듦
+    accumulatedAlpha /= sampleCount;
+    ResultTexture[pixelCoord] = float4(1, 1, 1, accumulatedAlpha);
+}
